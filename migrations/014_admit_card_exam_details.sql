@@ -1,0 +1,11 @@
+ALTER TABLE allocations
+  ADD COLUMN IF NOT EXISTS centre_name TEXT,
+  ADD COLUMN IF NOT EXISTS centre_address TEXT,
+  ADD COLUMN IF NOT EXISTS centre_city TEXT,
+  ADD COLUMN IF NOT EXISTS centre_state TEXT,
+  ADD COLUMN IF NOT EXISTS centre_postal_code TEXT,
+  ADD COLUMN IF NOT EXISTS exam_date DATE,
+  ADD COLUMN IF NOT EXISTS shift_name TEXT,
+  ADD COLUMN IF NOT EXISTS reporting_time TIME,
+  ADD COLUMN IF NOT EXISTS exam_start_time TIME,
+  ADD COLUMN IF NOT EXISTS exam_end_time TIME;

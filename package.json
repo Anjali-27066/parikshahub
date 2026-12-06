@@ -1,0 +1,22 @@
+{
+  "name": "parikshahub",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web,workers -c blue,green,yellow \"npm run dev -w apps/api\" \"npm run dev -w apps/web\" \"npm run worker -w apps/api\"",
+    "build": "npm run build -w apps/api && npm run build -w apps/web",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "verify": "npm test && npm run build",
+    "scenario": "tsx scripts/scenario-runner.ts",
+    "load": "tsx scripts/load-test.ts"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

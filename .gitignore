@@ -1,0 +1,19 @@
+node_modules
+dist
+.env
+coverage
+
+# Local test artifacts and generated candidate documents
+/*.pdf
+/extracted-*.png
+/test-photo.jpg
+
+# Generated metadata and local backups
+*.tsbuildinfo
+*.bak
+.azure/
+
+# Generated metadata and local backups
+*.tsbuildinfo
+*.bak
+.azure/

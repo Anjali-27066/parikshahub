@@ -1,0 +1,11 @@
+FROM node:24-alpine
+WORKDIR /app
+RUN apk add --no-cache tesseract-ocr tesseract-ocr-data-eng
+COPY package.json package-lock.json* ./
+COPY apps/api/package.json apps/api/package.json
+RUN npm install
+COPY apps/api apps/api
+COPY migrations migrations
+RUN npm run build -w apps/api
+EXPOSE 4000
+CMD ["npm", "run", "start", "-w", "apps/api"]

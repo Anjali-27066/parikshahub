@@ -1,0 +1,580 @@
+openapi: 3.1.0
+info:
+  title: ParikshaHub API
+  version: 1.0.0
+paths:
+  /health:
+    get:
+      responses:
+        "200":
+          description: Service health
+  /api/payments/orders:
+    post:
+      summary: Create a Razorpay order for the signed-in candidate's pending application
+      security:
+        - bearerAuth: []
+      responses:
+        "201": { description: Order ID and public checkout key }
+        "409": { description: Application is not payable }
+        "503": { description: Razorpay is not configured }
+  /api/payments/verify:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Verify checkout signature and confirmed captured payment with Razorpay
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [razorpay_order_id, razorpay_payment_id, razorpay_signature]
+              properties:
+                razorpay_order_id: { type: string }
+                razorpay_payment_id: { type: string }
+                razorpay_signature: { type: string }
+      responses:
+        "200": { description: Payment confirmed and application marked paid }
+        "202": { description: Payment is not captured yet }
+        "400": { description: Invalid payment signature }
+  /api/payments/webhook:
+    post:
+      summary: Process signed Razorpay webhook events
+      parameters:
+        - name: X-Razorpay-Signature
+          in: header
+          required: true
+          schema: { type: string }
+        - name: X-Razorpay-Event-Id
+          in: header
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Event accepted or already processed }
+        "401": { description: Invalid webhook signature }
+  /api/payments/callback:
+    post:
+      deprecated: true
+      summary: Disabled unsigned legacy payment callback
+      responses:
+        "410": { description: Use Razorpay checkout and signed webhook endpoints }
+  /api/allocation/run:
+    post:
+      summary: Run deterministic candidate allocation
+      description: Applicants must supply three distinct district preferences. Allocation processes preference rank before application time and only uses seats that satisfy the applicant's accessibility needs. Optional shiftDetails and centre location fields are stored with allocations and printed on generated admit cards.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                applicants:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [id, applicationTime, districtPreferences]
+                    properties:
+                      id: { type: string }
+                      applicationTime: { type: number }
+                      districtPreferences:
+                        type: array
+                        minItems: 3
+                        maxItems: 3
+                        uniqueItems: true
+                        items: { type: string }
+                      accessibility:
+                        type: string
+                        enum: [ground_floor, scribe]
+                shiftId: { type: string }
+                shiftDetails:
+                  type: object
+                  properties:
+                    name: { type: string }
+                    examDate: { type: string, format: date }
+                    reportingTime: { type: string, example: "08:30" }
+                    startTime: { type: string, example: "09:30" }
+                    endTime: { type: string, example: "12:30" }
+                centres:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      id: { type: string }
+                      district: { type: string }
+                      seats: { type: integer, minimum: 0 }
+                      groundFloorSeats: { type: integer, minimum: 0 }
+                      name: { type: string }
+                      address: { type: string }
+                      city: { type: string }
+                      state: { type: string }
+                      postalCode: { type: string }
+      responses:
+        "200": { description: Allocation result }
+        "400": { description: Invalid applicant preferences, shift, or centre details }
+  /api/admit-cards/run:
+    post:
+      summary: Start or resume an admit-card generation run
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [candidateIds]
+              properties:
+                runId: { type: string }
+                candidateIds:
+                  type: array
+                  items: { type: string }
+      responses:
+        "200": { description: Persisted run status }
+        "400": { description: Invalid run or candidate IDs }
+        "503": { description: Admit-card queue unavailable }
+  /api/admit-cards/runs/{runId}/status:
+    get:
+      summary: Read persisted admit-card generation progress
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Completed, pending, and failed candidates }
+        "404": { description: Run not found }
+  /api/admit-cards/{candidateId}/reissue:
+    post:
+      summary: Queue a fresh urgent admit-card generation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "202": { description: Reissue queued; the current card remains active until replacement completes }
+        "400": { description: Invalid candidate or run ID }
+        "503": { description: Admit-card queue unavailable }
+  /api/admit-cards/verify/{token}:
+    get:
+      summary: Publicly verify that a scanned card generation is active
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Active, pending, failed, or superseded card status }
+        "404": { description: Unknown verification token }
+  /api/admit-cards/{candidateId}/status:
+    get:
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Admit-card status }
+  /api/uploads/batch:
+    post:
+      summary: Register a scanning hub batch
+      responses:
+        "200": { description: Accepted or duplicate }
+  /api/scoring/rescore:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Rescore sheets against a versioned answer key
+      responses:
+        "200": { description: Rescored marks }
+  /api/attendance:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Record an attendance event as scanning staff
+      responses:
+        "200": { description: Attendance accepted }
+  /api/notifications/send:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Queue a candidate notification as an administrator or controller
+      responses:
+        "200": { description: Notification status }
+  /api/simulators/faults:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Configure simulator faults as an administrator
+      responses:
+        "200": { description: Simulator configuration accepted }
+  /api/results/{candidateId}:
+    get:
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Published result revision }
+  /api/qr/check:
+    post:
+      summary: Check an admit-card verification token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [verificationToken]
+              properties:
+                verificationToken: { type: string }
+      responses:
+        "200": { description: Current validity result }
+        "400": { description: Verification token required }
+  /api/auth/setup:
+    post:
+      summary: Create the first administrator account once
+      responses:
+        "201": { description: Administrator account and access token }
+        "409": { description: Initial setup already completed }
+  /api/auth/login:
+    post:
+      summary: Authenticate with username and password
+      responses:
+        "200": { description: Signed bearer access token }
+  /api/auth/me:
+    get:
+      security:
+        - bearerAuth: []
+      responses:
+        "200": { description: Current authenticated user }
+  /api/auth/users:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Create a role account as an administrator
+      responses:
+        "201": { description: User created }
+        "403": { description: Administrator role required }
+  /api/candidates/register:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Create and link the signed-in candidate's profile
+      responses:
+        "201": { description: Candidate registered }
+        "409": { description: Candidate account already has a profile }
+  /api/candidates/{candidateId}:
+    get:
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Candidate profile }
+  /api/candidates/{candidateId}/photo:
+    put:
+      security:
+        - bearerAuth: []
+      summary: Store a candidate photograph in S3-compatible storage
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+          image/webp:
+            schema: { type: string, format: binary }
+      responses:
+        "200": { description: Photo stored and candidate profile updated }
+  /api/applications:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Submit an application with three district preferences
+      responses:
+        "201": { description: Application submitted }
+  /api/applications/{applicationId}:
+    get:
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: applicationId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Application status }
+  /api/answer-keys:
+    post:
+      summary: Publish provisional or revised answer keys
+      responses:
+        "201": { description: Answer key published }
+  /api/objections:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Submit an answer-key objection
+      responses:
+        "201": { description: Objection submitted }
+  /api/objections/{id}/decide:
+    post:
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Objection decision }
+  /api/objections/{id}/refund:
+    post:
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      summary: Refund the accepted objection amount in paise
+      description: Requires an administrator or finance token, an accepted objection, a captured application payment, and configured Razorpay credentials. Retries reuse Razorpay's idempotency key.
+      responses:
+        "200": { description: Refund accepted or already processed }
+        "401": { description: Authentication required }
+        "403": { description: Insufficient role }
+        "409": { description: Objection/payment state or amount conflict }
+        "502": { description: Razorpay request failed or returned an invalid response }
+  /api/notifications/{deliveryId}/reconcile:
+    post:
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: deliveryId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Delivery reconciled }
+        "401": { description: Authentication required }
+        "403": { description: Insufficient role }
+  /api/sheets/reviewer-alerts/{alertId}/acknowledge:
+    post:
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: alertId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Reviewer alert acknowledged }
+        "401": { description: Authentication required }
+        "403": { description: Insufficient role }
+        "404": { description: Reviewer alert not found }
+  /api/sheets/{sheetId}/file:
+    put:
+      summary: Store a scanned answer sheet in S3-compatible storage
+      parameters:
+        - name: sheetId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+          image/tiff:
+            schema: { type: string, format: binary }
+          image/webp:
+            schema: { type: string, format: binary }
+          application/pdf:
+            schema: { type: string, format: binary }
+      responses:
+        "200": { description: Sheet file stored; image scans are queued for text extraction and remain in manual review }
+  /api/sheets/{sheetId}/ocr:
+    get:
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sheetId
+          in: path
+          required: true
+          schema: { type: string }
+      summary: Retrieve OCR text and review status for an answer sheet
+      responses:
+        "200": { description: OCR output and manual-review status }
+        "401": { description: Authentication required }
+        "403": { description: Insufficient role }
+        "404": { description: Answer sheet not found }
+  /api/departments/deliveries:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Queue selected candidates for department delivery
+      responses:
+        "201": { description: Department delivery queued }
+  /api/audit:
+    get:
+      security:
+        - bearerAuth: []
+      summary: Read immutable audit records
+      responses:
+        "200": { description: Audit entries }
+  /api/answer-keys/{version}:
+    get:
+      parameters:
+        - name: version
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200": { description: Stored answer key }
+        "404": { description: Answer key not found }
+  /api/admit-cards/{candidateId}/download:
+    get:
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Active PDF admit card }
+        "401": { description: Authentication required }
+        "403": { description: Candidate does not own this record or role is insufficient }
+        "404": { description: Active admit card not available }
+        "503": { description: Admit-card storage unavailable }
+  /api/centres/{centreId}/cancel:
+    post:
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: centreId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Affected candidates reallocated where capacity permits }
+        "400": { description: Invalid reallocation input }
+        "401": { description: Authentication required }
+        "403": { description: Insufficient role }
+  /api/results/publish:
+    post:
+      security:
+        - bearerAuth: []
+      responses:
+        "200": { description: Published revision or idempotent replay }
+        "401": { description: Authentication required }
+        "403": { description: Insufficient role }
+        "409": { description: Results are not ready or publication is premature }
+  /api/results/revision:
+    post:
+      security:
+        - bearerAuth: []
+      responses:
+        "200": { description: Corrected result revision published }
+        "401": { description: Authentication required }
+        "403": { description: Insufficient role }
+  /api/merit/rebuild:
+    post:
+      security:
+        - bearerAuth: []
+      responses:
+        "200": { description: Rebuilt merit list }
+        "401": { description: Authentication required }
+        "403": { description: Insufficient role }
+  /api/sheets/{sheetId}/upload:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Register answer-sheet metadata and simulated corruption or absence
+      parameters:
+        - name: sheetId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Sheet metadata recorded }
+        "401": { description: Authentication required }
+        "403": { description: Insufficient role }
+  /api/sheets/review-queue:
+    get:
+      security:
+        - bearerAuth: []
+      responses:
+        "200": { description: Paginated sheets awaiting review }
+        "401": { description: Authentication required }
+        "403": { description: Insufficient role }
+  /api/sheets/reviewer-alerts:
+    get:
+      security:
+        - bearerAuth: []
+      responses:
+        "200": { description: Paginated reviewer alerts }
+        "401": { description: Authentication required }
+        "403": { description: Insufficient role }
+  /api/sheets/{sheetId}/review:
+    post:
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sheetId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Manual review decision recorded }
+        "400": { description: Invalid decision or missing correction text }
+        "401": { description: Authentication required }
+        "403": { description: Insufficient role }
+        "404": { description: Answer sheet not found }
+        "409": { description: Sheet is not awaiting review or is already reviewed }
+  /api/departments/deliveries/{deliveryId}/complete:
+    post:
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: deliveryId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Department delivery marked delivered }
+        "401": { description: Authentication required }
+        "403": { description: Insufficient role }
+  /api/events/accept:
+    post:
+      summary: Check compatibility of a versioned event payload
+      responses:
+        "200": { description: Payload acceptance and supported schema version }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

@@ -1,0 +1,32 @@
+{
+  "name": "@parikshahub/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "worker": "tsx src/worker.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.893.0",
+    "bullmq": "^5.58.5",
+    "drizzle-orm": "^0.45.4",
+    "express": "^5.1.0",
+    "ioredis": "^5.8.0",
+    "pdfkit": "^0.21.0",
+    "pg": "^8.16.3",
+    "pino": "^9.11.0",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.6",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.5.2",
+    "@types/pdfkit": "^0.17.7",
+    "@types/pg": "^8.15.5",
+    "@types/qrcode": "^1.5.6"
+  }
+}
